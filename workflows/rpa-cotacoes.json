@@ -1,4 +1,5 @@
 {
+  "id": "rpacotacoes01",
   "name": "RPA Cotações Diárias",
   "nodes": [
     {
@@ -6,48 +7,56 @@
       "name": "Agendamento 08h",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0]
+      "position": [0, -100]
     },
     {
-      "parameters": {"method": "POST", "url": "http://rpa:8000/executar", "options": {"timeout": 30000}},
+      "parameters": {},
+      "name": "Execução manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 100]
+    },
+    {
+      "parameters": {"method": "POST", "url": "http://host.docker.internal:8000/executar", "options": {"timeout": 30000}},
       "name": "Robô Python",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [240, 0],
+      "position": [260, 0],
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "fromEmail": "rpa@exemplo.com",
-        "toEmail": "voce@exemplo.com",
-        "subject": "Relatório de cotações",
-        "emailType": "text",
-        "message": "={{ $json.resumo }}"
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: '📊 RPA Cotações\\n' + $json.resumo + '\\nRelatório: ' + $json.arquivo }) }}"
       },
-      "name": "Enviar Relatório (configure SMTP)",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [480, -80]
+      "name": "Telegram - Resumo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, -100]
     },
     {
       "parameters": {
-        "fromEmail": "rpa@exemplo.com",
-        "toEmail": "voce@exemplo.com",
-        "subject": "Falha no RPA de cotações",
-        "emailType": "text",
-        "message": "={{ JSON.stringify($json) }}"
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: '🚨 Falha no RPA de cotações: ' + JSON.stringify($json.error || $json) }) }}"
       },
-      "name": "Alerta de Falha",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [480, 100]
+      "name": "Telegram - Alerta de Falha",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 100]
     }
   ],
   "connections": {
     "Agendamento 08h": {"main": [[{"node": "Robô Python", "type": "main", "index": 0}]]},
+    "Execução manual": {"main": [[{"node": "Robô Python", "type": "main", "index": 0}]]},
     "Robô Python": {"main": [
-      [{"node": "Enviar Relatório (configure SMTP)", "type": "main", "index": 0}],
-      [{"node": "Alerta de Falha", "type": "main", "index": 0}]
+      [{"node": "Telegram - Resumo", "type": "main", "index": 0}],
+      [{"node": "Telegram - Alerta de Falha", "type": "main", "index": 0}]
     ]}
   },
   "settings": {"executionOrder": "v1"}
